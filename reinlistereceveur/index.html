@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rein · Classement des receveurs</title>
+<meta name="claude:search" content="Outil en français d'aide à la décision pour classer des receveurs potentiels de greffe rénale selon les caractéristiques d'un donneur. On saisit le donneur (âge, groupe ABO, HLA), on active ou désactive des critères et on règle leur poids, et le tableau se reclasse en direct. Accès protégé par mot de passe, données chiffrées dans le navigateur. Inspiré des scores d'attribution type Eurotransplant ou score rein.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f5,#07130f);--card:light-dark(#fff,#0f1f1a);--ink:light-dark(#10201b,#e8f1ed);--mute:light-dark(#5b6d67,#93a9a1);--line:light-dark(#dbe4e0,#21342d);--g:#00463c;--lime:#e6f5c8;--acc:light-dark(#00795f,#4fd1a5);--coral:#ff6f59;--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px}
+button.pri{background:var(--g);color:#fff;border-color:var(--g)}
+button.ghost{background:none;border-color:transparent;color:var(--acc)}
+.scroll{overflow-x:auto}
+.mute{color:var(--mute)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#lock{min-height:100vh;display:grid;place-items:center;background:var(--g);color:#fff;padding:20px}
+#lock .box{width:min(420px,100%)}
+#lock h1{font-size:40px;margin-bottom:8px}
+#lock p{color:var(--lime);margin:0 0 22px}
+#lock input{background:#fff;color:#10201b;border:0;margin-bottom:10px}
+#lock button.pri{background:var(--lime);color:var(--g);border:0;width:100%;font-weight:600}
+#lock .err{color:#ffb4a8;min-height:22px;font-size:14px}
+#lock .small{font-size:13px;color:#b9d8cc;margin-top:18px}
+#lock .small button{color:#fff;text-decoration:underline;padding:0;min-height:0}
+</style>
+<section id="lock">
+  <div class="box">
+    <h1>Classement des receveurs</h1>
+    <p id="lockMsg">Accès réservé au médecin.</p>
+    <form id="lockForm">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe">
+      <input id="pw2" class="hide" type="password" autocomplete="new-password" placeholder="Confirmer le mot de passe" aria-label="Confirmer le mot de passe">
+      <div class="err" id="lockErr"></div>
+      <button class="pri" id="lockBtn" type="submit">Ouvrir</button>
+    </form>
+    <div class="small">Les données sont chiffrées avec votre mot de passe et restent dans ce navigateur. Sans le mot de passe, personne (pas même nous) ne peut les lire. <span id="resetWrap"><br><button class="ghost" id="resetBtn" type="button">Mot de passe oublié : tout réinitialiser</button></span></div>
+  </div>
+</section>
+
+<div id="app" class="hide">
+<style>
+header{background:var(--g);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font-size:20px;margin-right:auto}
+header nav{display:flex;gap:4px;flex-wrap:wrap}
+header nav button{background:none;border:0;color:#cfe5dc;font-weight:500}
+header nav button[aria-current=true]{background:var(--lime);color:var(--g)}
+header .lockb{background:none;color:#fff;border-color:#2f6b5f}
+.disc{background:var(--lime);color:#173b31;font-size:13px;padding:6px 20px}
+main{max-width:1400px;margin:0 auto;padding:18px 16px 60px}
+</style>
+<header>
+  <h1>Rein · classement des receveurs</h1>
+  <nav aria-label="Sections">
+    <button data-v="rank" aria-current="true">Classement</button>
+    <button data-v="pts">Patients</button>
+    <button data-v="info">Critères &amp; sources</button>
+  </nav>
+  <button class="lockb" id="lockNow">Verrouiller</button>
+</header>
+<div class="disc">Aide à la décision : le classement ne remplace ni le crossmatch, ni l'avis de l'équipe de greffe, ni les règles officielles d'attribution (loi 16-98).</div>
+<main>
+
+<style>
+#v-rank{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){#v-rank{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.side{display:grid;gap:14px}
+@media(min-width:901px){.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.card h2{font-size:17px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.grid3{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;padding:6px 4px;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.crit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.crit:first-of-type{border-top:0}
+.crit .nm{font-weight:500;font-size:14px}
+.crit .ds{grid-column:2/4;font-size:12px;color:var(--mute)}
+.crit input[type=range]{grid-column:2/4;padding:0;min-height:24px;border:0;accent-color:var(--acc)}
+.crit .val{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.crit.off .nm,.crit.off .val{opacity:.45}
+.crit.off input[type=range]{display:none}
+.sw{appearance:none;width:40px;height:24px;min-height:24px;border-radius:12px;background:var(--line);position:relative;padding:0;border:0;cursor:pointer}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.sw:checked{background:var(--acc)}.sw:checked::after{left:19px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.presets button{font-size:13px;min-height:34px;padding:4px 10px}
+</style>
+<section id="v-rank">
+  <div class="side">
+    <div class="card">
+      <h2>Donneur</h2>
+      <div class="grid2">
+        <label class="f">Âge<input id="dAge" type="number" min="0" max="100" inputmode="numeric"></label>
+        <label class="f">Groupe ABO<select id="dAbo"><option>O</option><option>A</option><option>B</option><option>AB</option></select></label>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <span class="mute">HLA A</span><input id="dA1" aria-label="HLA-A 1"><input id="dA2" aria-label="HLA-A 2">
+        <span class="mute">HLA B</span><input id="dB1" aria-label="HLA-B 1"><input id="dB2" aria-label="HLA-B 2">
+        <span class="mute">HLA DR</span><input id="dDR1" aria-label="HLA-DR 1"><input id="dDR2" aria-label="HLA-DR 2">
+      </div>
+      <div class="grid2" style="margin-top:10px">
+        <label class="f">Centre<input id="dCentre" list="centres"></label>
+        <label class="f">Région<input id="dRegion" list="regions"></label>
+      </div>
+      <datalist id="centres"></datalist><datalist id="regions"></datalist>
+    </div>
+    <div class="card">
+      <h2>Critères</h2>
+      <div class="presets" id="presets"></div>
+      <div class="crit"><span></span><span class="nm">Groupe ABO</span><span></span>
+        <div class="seg" id="aboSeg" style="grid-column:1/4"><button data-m="identique">Identique</button><button data-m="compatible">Compatible</button><button data-m="off">Ignorer</button></div></div>
+      <div id="filters"></div>
+      <div id="points"></div>
+    </div>
+  </div>
+
+<style>
+.rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
+.rhead h2{font-size:28px;margin-right:auto}
+.rhead .cnt{font-size:14px;color:var(--mute)}
+.rhead input{width:200px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--mute);font-weight:500;text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.row{cursor:pointer}
+tr.row:hover td{background:light-dark(#f0f6f3,#132822)}
+.rk{font-family:"Inter Tight";font-weight:700;font-size:20px;width:46px}
+tr.top .rk{color:var(--acc)}
+.pid{font-weight:600}.pnm{font-size:12px;color:var(--mute)}
+.mm{display:inline-flex;gap:3px}
+.mm b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;font-size:12px;font-weight:600;background:light-dark(#e3efe9,#183a30)}
+.mm b.m1{background:light-dark(#fde7c4,#4a3510)}.mm b.m2{background:light-dark(#ffd0c8,#5a1f17)}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);min-width:120px}
+.bar span{height:100%}
+.sc{font-weight:700;font-family:"Inter Tight";font-size:17px;text-align:right;width:60px}
+tr.ex td{color:var(--mute)}
+tr.ex .why{color:var(--warn);font-size:13px}
+tr.det td{background:light-dark(#f7faf9,#0b1a15);padding:12px 16px}
+.brk{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 18px;font-size:13px}
+.brk div{display:flex;justify-content:space-between;gap:8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:10px}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+.sample{font-size:12px;color:var(--mute);margin-top:8px}
+</style>
+  <div class="card">
+    <div class="rhead">
+      <h2 id="rankTitle">Classement</h2>
+      <span class="cnt" id="cnt"></span>
+      <input id="q" type="search" placeholder="Rechercher un patient" aria-label="Rechercher un patient">
+      <label class="mute" style="display:flex;gap:6px;align-items:center;font-size:13px"><input id="showEx" type="checkbox" style="width:auto;min-height:0"> Voir les exclus</label>
+    </div>
+    <div class="scroll"><table id="rankT"><thead><tr><th>Rang</th><th>Patient</th><th>ABO</th><th>Âge</th><th title="Incompatibilités HLA A · B · DR">MM A·B·DR</th><th>Ac anti-HLA</th><th>Dialyse</th><th>Points</th><th style="text-align:right">Score</th></tr></thead><tbody></tbody></table></div>
+    <div class="legend" id="legend"></div>
+    <div class="sample" id="sampleNote"></div>
+  </div>
+</section>
+
+<style>
+#v-pts .bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#v-pts .bar2 h2{font-size:28px;margin-right:auto}
+#ptsT td,#ptsT th{white-space:nowrap}
+#ptsT td.act{text-align:right}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:light-dark(#e3efe9,#183a30);margin-left:4px}
+.tag.r{background:light-dark(#ffd0c8,#5a1f17)}
+dialog{border:0;border-radius:16px;padding:0;width:min(720px,96vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h3{font-size:22px}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.chk input{width:auto;min-height:0}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--g);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;z-index:9}
+</style>
+<section id="v-pts" class="hide">
+  <div class="card">
+    <div class="bar2">
+      <h2>Patients en attente</h2>
+      <button class="pri" id="addP">Ajouter un patient</button>
+      <button id="impBtn">Importer (CSV / Excel)</button>
+      <button id="expBtn">Exporter</button>
+      <button id="demoBtn" class="ghost">Vider les données fictives</button>
+    </div>
+    <input id="q2" type="search" placeholder="Rechercher" aria-label="Rechercher" style="max-width:280px;margin-bottom:10px">
+    <div class="scroll"><table id="ptsT"><thead><tr><th>ID</th><th>Nom / initiales</th><th>Âge</th><th>ABO</th><th>HLA A</th><th>HLA B</th><th>HLA DR</th><th>Ac %</th><th>Interdits</th><th>Dialyse depuis</th><th>Inscrit le</th><th>Centre</th><th>Statut</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<dialog id="pDlg"><form method="dialog" id="pForm">
+  <h3 id="pDlgT">Patient</h3>
+  <div class="fg">
+    <label class="f">Identifiant*<input name="id" required></label>
+    <label class="f">Nom ou initiales<input name="nom"></label>
+    <label class="f">Date de naissance<input name="naissance" type="date"></label>
+    <label class="f">Sexe<select name="sexe"><option value=""></option><option>F</option><option>M</option></select></label>
+    <label class="f">Groupe ABO*<select name="abo" required><option>O</option><option>A</option><option>B</option><option>AB</option></select></label>
+    <label class="f">Anticorps anti-HLA (%)<input name="pra" type="number" min="0" max="100"></label>
+    <label class="f">HLA-A<input name="a" placeholder="ex. 2 24"></label>
+    <label class="f">HLA-B<input name="b" placeholder="ex. 35 51"></label>
+    <label class="f">HLA-DR<input name="dr" placeholder="ex. 4 13"></label>
+    <label class="f" style="grid-column:1/-1">Antigènes interdits (DSA)<input name="interdits" placeholder="ex. A1, B8, DR17"></label>
+    <label class="f">Début de dialyse<input name="dialyse" type="date"></label>
+    <label class="f">Inscription sur liste<input name="inscription" type="date"></label>
+    <label class="f">Centre<input name="centre" list="centres"></label>
+    <label class="f">Région<input name="region" list="regions"></label>
+    <label class="f">Statut<select name="statut"><option value="actif">Actif</option><option value="inactif">Temporairement inactif</option></select></label>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px 20px">
+    <label class="chk"><input type="checkbox" name="urgence"> Urgence (abords vasculaires épuisés)</label>
+    <label class="chk"><input type="checkbox" name="ancien"> Ancien donneur vivant</label>
+  </div>
+  <label class="f">Notes<input name="notes"></label>
+  <div class="acts"><button type="button" class="ghost" id="delP" style="color:var(--warn);margin-right:auto">Supprimer</button><button value="cancel" formnovalidate>Annuler</button><button class="pri" value="ok">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="iDlg"><form method="dialog" id="iForm">
+  <h3>Importer des patients</h3>
+  <p class="mute" style="margin:0;font-size:14px">Collez des lignes copiées depuis Excel / Google Sheets, ou choisissez un fichier CSV. La première ligne doit contenir les en-têtes (l'ordre n'a pas d'importance) :</p>
+  <code id="hdrs" style="font-size:12px;overflow-wrap:anywhere"></code>
+  <input type="file" id="iFile" accept=".csv,.txt,.tsv">
+  <textarea id="iText" placeholder="Collez ici…"></textarea>
+  <label class="chk"><input type="checkbox" id="iRepl"> Remplacer toute la liste (sinon : ajoute / met à jour par identifiant)</label>
+  <div class="mute" id="iMsg" style="font-size:13px"></div>
+  <div class="acts"><button type="button" id="tplBtn" class="ghost" style="margin-right:auto">Copier un modèle vide</button><button value="cancel" formnovalidate>Annuler</button><button class="pri" value="ok" id="iOk">Importer</button></div>
+</form></dialog>
+
+<dialog id="eDlg"><form method="dialog">
+  <h3>Exporter</h3>
+  <p class="mute" style="margin:0;font-size:14px">Copiez ce texte et collez-le dans Excel, Google Sheets ou un fichier .csv.</p>
+  <textarea id="eText" readonly></textarea>
+  <div class="acts"><button type="button" id="eDl">Télécharger .csv</button><button type="button" id="eCopy">Copier</button><button class="pri" value="ok">Fermer</button></div>
+</form></dialog>
+
+<style>
+#v-info{max-width:900px}
+#v-info h2{font-size:30px;margin-bottom:10px}
+#v-info h3{font-size:19px;margin:24px 0 8px}
+#v-info table td,#v-info table th{font-size:14px;vertical-align:top}
+#v-info p,#v-info li{max-width:70ch}
+</style>
+<section id="v-info" class="hide">
+  <h2>Comment le score est calculé</h2>
+  <p>Chaque critère activé ajoute des points ; les receveurs sont classés par score décroissant. Les filtres excluent un receveur avant tout calcul. Les valeurs par défaut s'inspirent des systèmes publics décrits plus bas ; ajustez-les selon le protocole de votre centre.</p>
+  <h3>Filtres d'éligibilité</h3>
+  <ul>
+    <li><b>Groupe ABO</b> : « Identique » (règle Eurotransplant depuis 2010) ou « Compatible » (O → tous ; A → A, AB ; B → B, AB ; AB → AB). Le mode compatible désavantage les receveurs O, qui ne peuvent recevoir que d'un donneur O.</li>
+    <li><b>Antigènes interdits</b> : exclut un receveur dont un antigène interdit (anticorps spécifique du donneur) est présent chez le donneur — l'équivalent d'un crossmatch virtuel positif.</li>
+    <li><b>Écart d'âge</b> : exclut un receveur de plus de 20 ans plus âgé que le donneur (règle du score rein français).</li>
+    <li><b>Statut inactif</b> : les patients temporairement contre-indiqués ne sont pas classés.</li>
+  </ul>
+  <h3>Points</h3>
+  <div class="scroll"><table><thead><tr><th>Critère</th><th>Calcul</th><th>Inspiré de</th></tr></thead><tbody id="infoT"></tbody></table></div>
+  <p class="mute" style="font-size:13px">Les incompatibilités HLA sont comptées au niveau antigénique : pour chaque locus, nombre d'antigènes du donneur absents chez le receveur (0, 1 ou 2 ; un donneur homozygote compte une fois).</p>
+  <h3>Systèmes de référence étudiés</h3>
+  <ul>
+    <li><b>Eurotransplant (ETKAS)</b> — 8 pays européens. Score à points : compatibilité HLA A-B-DR, probabilité d'incompatibilité (immunisation), durée de dialyse, distance, bonus pédiatrique, équilibre entre pays ; ABO identique. Programme senior séparé (ESP) pour donneurs et receveurs de 65 ans et plus.</li>
+    <li><b>France, Agence de la biomédecine — score rein</b> : durée de dialyse (100 pts, sur 10 ans), durée d'attente (200 pts, sur 10 ans), HLA (A/B 100, DR 400, DQ 100), difficulté d'accès à la greffe (150), âge du receveur, appariement en âge donneur-receveur, puis modèle géographique.</li>
+    <li><b>États-Unis, UNOS (KAS)</b> : priorité aux receveurs très immunisés (cPRA) selon une échelle progressive, appariement de longévité (EPTS/KDPI), durée de dialyse.</li>
+    <li><b>Maroc</b> : loi 16-98 et ses arrêtés, liste nationale des receveurs à partir de donneurs en mort encéphalique (circulaire de 2015), commission scientifique encadrant l'attribution.</li>
+  </ul>
+  <h3>Protection des données</h3>
+  <p>Les données de santé sont des données sensibles au sens de la loi 09-08 : déclaration ou autorisation de la CNDP requise. Utilisez de préférence des identifiants pseudonymisés plutôt que des noms. Ici, toutes les données sont chiffrées (AES-256) avec votre mot de passe et ne quittent pas votre navigateur ; pensez à exporter une copie régulièrement.</p>
+</section>
+</main>
+</div>
+<div class="toast hide" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='rlr.v1';
+const COMP=[
+ {k:'hla',n:'Compatibilité HLA',c:'#00a37a',max:400,ds:'Moins d\'incompatibilités A, B, DR = plus de points (DR compte double).',f:'Max × (1 − (mmA + mmB + 2·mmDR) / 8)',src:'ETKAS (400 pts), score rein (DR 400)'},
+ {k:'zero',n:'Bonus 0 incompatibilité',c:'#00624c',max:300,ds:'Donneur et receveur identiques en A, B et DR.',f:'Points fixes si mmA = mmB = mmDR = 0',src:'Priorité « full house » / 000-mismatch'},
+ {k:'dial',n:'Durée de dialyse',c:'#3b7dd8',max:300,ds:'Linéaire jusqu\'à 10 ans de dialyse.',f:'Max × min(années de dialyse, 10) / 10',src:'ETKAS (≈33 pts/an), score rein (100 pts)'},
+ {k:'wait',n:'Ancienneté sur liste',c:'#8db8f2',max:200,ds:'Linéaire jusqu\'à 10 ans d\'inscription.',f:'Max × min(années d\'inscription, 10) / 10',src:'Score rein (200 pts sur 120 mois)'},
+ {k:'immu',n:'Immunisation anti-HLA',c:'#e0a100',max:150,ds:'Plus le receveur est immunisé, plus il a de points.',f:'Max × (% anticorps / 100)²',src:'ETKAS (probabilité d\'incompatibilité), UNOS (cPRA)'},
+ {k:'hyper',n:'Hyperimmunisé ≥ 85 %',c:'#b97a00',max:300,ds:'Bonus pour les receveurs ayant très peu de donneurs possibles.',f:'Points fixes si anticorps ≥ 85 %',src:'Priorité nationale hyperimmunisés (FR), UNOS cPRA 98-100'},
+ {k:'age',n:'Appariement en âge',c:'#9b6bd6',max:150,ds:'Âges du donneur et du receveur proches.',f:'Max × exp(−0,05 × |Δâge|^0,85)',src:'Score rein (F(ΔÂge))'},
+ {k:'pedi',n:'Receveur pédiatrique',c:'#ff6f59',max:300,ds:'Receveur de moins de 18 ans.',f:'Points fixes si âge < 18 ans',src:'ETKAS, score pédiatrique ABM'},
+ {k:'urg',n:'Urgence médicale',c:'#d62f2f',max:500,ds:'Abords vasculaires épuisés ou impossibilité de dialyser.',f:'Points fixes si « urgence » coché',src:'High urgency (ETKAS), priorité nationale (FR)'},
+ {k:'anc',n:'Ancien donneur vivant',c:'#8a5a00',max:500,ds:'Le receveur a lui-même donné un rein.',f:'Points fixes si « ancien donneur vivant » coché',src:'UNOS, Eurotransplant, ABM'},
+ {k:'prox',n:'Proximité',c:'#6b7d78',max:100,ds:'Même centre = 100 %, même région = 50 %.',f:'Max × 1 (même centre) ou 0,5 (même région)',src:'Points de distance ETKAS, modèle gravitaire FR'}
+];
+const FILT=[
+ {k:'dsa',n:'Antigènes interdits (DSA)',ds:'Exclut si un antigène interdit est présent chez le donneur.'},
+ {k:'gap',n:'Écart d\'âge > 20 ans',ds:'Exclut un receveur de plus de 20 ans plus âgé que le donneur.'},
+ {k:'inact',n:'Patients inactifs',ds:'N\'affiche pas les patients temporairement inactifs.'}
+];
+const PRESETS={
+ 'Équilibré':{hla:400,zero:300,dial:300,wait:200,immu:150,hyper:300,age:150,pedi:300,urg:500,anc:500,prox:100},
+ 'Priorité HLA':{hla:700,zero:600,dial:150,wait:100,immu:150,hyper:300,age:100,pedi:300,urg:500,anc:500,prox:50},
+ 'Priorité ancienneté':{hla:200,zero:150,dial:600,wait:400,immu:150,hyper:300,age:100,pedi:300,urg:500,anc:500,prox:50}
+};
+const defCfg=()=>({abo:'identique',f:{dsa:true,gap:true,inact:true},on:Object.fromEntries(COMP.map(c=>[c.k,true])),w:{...PRESETS['Équilibré']}});
+const today=new Date();
+const yrs=d=>{if(!d)return 0;const t=new Date(d+'T00:00:00');return isNaN(t)?0:Math.max(0,(today-t)/31557600000)};
+const ageOf=p=>p.naissance?Math.floor(yrs(p.naissance)):(+p.age||0);
+const ag=s=>String(s||'').toUpperCase().replace(/HLA-?/g,'').split(/[\s,;\/]+/).map(x=>x.replace(/^(DRB1|DR|A|B)\*?/,'').replace(/:.*/,'')).filter(Boolean).map(x=>String(+x||x));
+const ABO={O:['O','A','B','AB'],A:['A','AB'],B:['B','AB'],AB:['AB']};
+
+function demo(){
+ const d=(y,m)=>{const t=new Date(today);t.setFullYear(t.getFullYear()-y);t.setMonth(t.getMonth()-(m||0));return t.toISOString().slice(0,10)};
+ const r=[['R-001','K. A.',d(52),'O','2 24','35 51','4 13',12,'','',d(6,2),d(5),'CHU Ibn Sina','Rabat-Salé-Kénitra'],
+ ['R-002','M. B.',d(34),'A','1 2','8 44','3 7',0,'','',d(3,5),d(2),'CHU Ibn Sina','Rabat-Salé-Kénitra'],
+ ['R-003','S. E.',d(61),'O','2 3','7 35','11 15',45,'B7','',d(8,1),d(7),'CHU Ibn Rochd','Casablanca-Settat'],
+ ['R-004','H. L.',d(15),'A','2 24','35 51','4 13',5,'','',d(1,3),d(1),'CHU Ibn Sina','Rabat-Salé-Kénitra'],
+ ['R-005','F. Z.',d(45),'B','24 30','18 51','7 13',92,'A1, B8, DR3','',d(9),d(8),'CHU Mohammed VI','Marrakech-Safi'],
+ ['R-006','Y. O.',d(29),'O','2 24','35 50','4 11',0,'','',d(2),d(1,6),'CHU Hassan II','Fès-Meknès'],
+ ['R-007','N. T.',d(57),'A','3 11','35 52','1 15',30,'','',d(4,8),d(4),'CHU Ibn Rochd','Casablanca-Settat'],
+ ['R-008','A. D.',d(40),'O','1 2','8 35','3 4',88,'A11, B44','',d(11),d(10),'CHU Ibn Sina','Rabat-Salé-Kénitra'],
+ ['R-009','I. K.',d(66),'O','2 26','38 51','13 14',0,'','',d(5),d(3),'CHU Mohammed VI','Marrakech-Safi'],
+ ['R-010','R. M.',d(38),'AB','2 24','35 51','4 13',10,'','',d(2,2),d(2),'CHU Ibn Sina','Rabat-Salé-Kénitra'],
+ ['R-011','L. C.',d(48),'O','24 33','14 51','13 15',20,'','',d(7,4),d(6),'CHU Mohammed VI','Oriental'],
+ ['R-012','B. S.',d(51),'O','2 68','35 44','4 7',0,'','',d(3),d(2,6),'CHU Ibn Sina','Rabat-Salé-Kénitra']];
+ const ps=r.map(x=>({id:x[0],nom:x[1],naissance:x[2],abo:x[3],a:x[4],b:x[5],dr:x[6],pra:x[7],interdits:x[8],sexe:'',dialyse:x[10],inscription:x[11],centre:x[12],region:x[13],statut:'actif',urgence:false,ancien:false,notes:'',demo:true}));
+ ps[6].urgence=true;ps[10].ancien=true;ps[8].statut='inactif';
+ return ps;
+}
+let S={patients:demo(),cfg:defCfg(),donor:{age:45,abo:'O',a1:'2',a2:'24',b1:'35',b2:'51',dr1:'4',dr2:'13',centre:'CHU Ibn Sina',region:'Rabat-Salé-Kénitra'}};
+
+/* ---------- chiffrement ---------- */
+let KEYOBJ=null,SALT=null,storeOK=true;
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))), ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+function readStore(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){storeOK=false;return null}}
+let saveT;
+function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{if(!KEYOBJ)return;try{const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},KEYOBJ,new TextEncoder().encode(JSON.stringify(S)));localStorage.setItem(KEY,JSON.stringify({v:1,salt:b64(SALT),iv:b64(iv),ct:b64(ct)}))}catch(e){storeOK=false}},60)}
+
+const stored=readStore();
+const isNew=!stored;
+if(isNew){$('#lockMsg').textContent='Première utilisation : choisissez un mot de passe (8 caractères minimum).';$('#pw2').classList.remove('hide');$('#lockBtn').textContent='Créer l\'accès';$('#resetWrap').classList.add('hide');$('#pw').autocomplete='new-password'}
+$('#lockForm').addEventListener('submit',async e=>{
+ e.preventDefault();const pw=$('#pw').value,err=$('#lockErr');err.textContent='';
+ if(!crypto?.subtle){err.textContent='Ce navigateur ne permet pas le chiffrement.';return}
+ try{
+  if(isNew&&!KEYOBJ&&!readStore()){
+   if(pw.length<8){err.textContent='8 caractères minimum.';return}
+   if(pw!==$('#pw2').value){err.textContent='Les deux mots de passe diffèrent.';return}
+   SALT=crypto.getRandomValues(new Uint8Array(16));KEYOBJ=await derive(pw,SALT);save();
+  }else{
+   const st=readStore();if(!st){location.reload();return}
+   SALT=ub64(st.salt);const k=await derive(pw,SALT);
+   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(st.iv)},k,ub64(st.ct));
+   S=JSON.parse(new TextDecoder().decode(pt));KEYOBJ=k;
+   S.cfg={...defCfg(),...S.cfg};
+  }
+  $('#pw').value=$('#pw2').value='';$('#lock').classList.add('hide');$('#app').classList.remove('hide');boot();
+  if(!storeOK)toast('Stockage indisponible ici : les données ne seront pas conservées.');
+ }catch(x){err.textContent='Mot de passe incorrect.'}
+});
+$('#resetBtn').addEventListener('click',()=>{const b=$('#resetBtn');if(b.dataset.c){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}else{b.dataset.c=1;b.textContent='Confirmer : toutes les données seront effacées'}});
+function lock(){KEYOBJ=null;S=null;location.reload()}
+$('#lockNow').addEventListener('click',lock);
+let idle;const bump=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(KEYOBJ)lock()},15*60000)};
+['click','keydown','pointermove'].forEach(ev=>addEventListener(ev,bump,{passive:true}));
+
+/* ---------- calcul ---------- */
+function mmCount(dArr,rArr){const d=[...new Set(dArr)],r=new Set(rArr);return d.filter(x=>!r.has(x)).length}
+function evaluate(p){
+ const D=S.donor,C=S.cfg,res={p,pts:{},why:''};
+ const age=ageOf(p);res.age=age;
+ if(C.f.inact&&p.statut==='inactif')res.why='Inactif';
+ if(!res.why&&C.abo!=='off'){const ok=C.abo==='identique'?p.abo===D.abo:(ABO[D.abo]||[]).includes(p.abo);if(!ok)res.why=`ABO ${p.abo} ${C.abo==='identique'?'non identique':'incompatible'}`}
+ const dA=ag(D.a1+' '+D.a2),dB=ag(D.b1+' '+D.b2),dDR=ag(D.dr1+' '+D.dr2);
+ const mA=mmCount(dA,ag(p.a)),mB=mmCount(dB,ag(p.b)),mDR=mmCount(dDR,ag(p.dr));res.mm=[mA,mB,mDR];
+ if(!res.why&&C.f.dsa&&p.interdits){const donorSet=new Set([...dA.map(x=>'A'+x),...dB.map(x=>'B'+x),...dDR.map(x=>'DR'+x)]);
+  const hit=String(p.interdits).toUpperCase().replace(/HLA-?|\*/g,'').split(/[\s,;\/]+/).map(x=>{const m=x.match(/^(DRB1|DR|A|B)?0*(\d+)/);return m?(m[1]==='DRB1'?'DR':(m[1]||''))+m[2]:''}).filter(x=>donorSet.has(x));
+  if(hit.length)res.why='Antigène interdit : '+hit.join(', ')}
+ const dAge=+D.age;
+ if(!res.why&&C.f.gap&&D.age!==''&&age>dAge+20)res.why=`Receveur > donneur + 20 ans`;
+ const on=k=>C.on[k],w=k=>+C.w[k]||0,pra=+p.pra||0;
+ const tot=(dA.length&&dB.length&&dDR.length);
+ if(on('hla')&&tot)res.pts.hla=w('hla')*Math.max(0,1-(mA+mB+2*mDR)/8);
+ if(on('zero')&&tot&&mA+mB+mDR===0)res.pts.zero=w('zero');
+ if(on('dial'))res.pts.dial=w('dial')*Math.min(yrs(p.dialyse),10)/10;
+ if(on('wait'))res.pts.wait=w('wait')*Math.min(yrs(p.inscription),10)/10;
+ if(on('immu'))res.pts.immu=w('immu')*(pra/100)**2;
+ if(on('hyper')&&pra>=85)res.pts.hyper=w('hyper');
+ if(on('age')&&D.age!=='')res.pts.age=w('age')*Math.exp(-0.05*Math.abs(age-dAge)**0.85);
+ if(on('pedi')&&age<18)res.pts.pedi=w('pedi');
+ if(on('urg')&&p.urgence)res.pts.urg=w('urg');
+ if(on('anc')&&p.ancien)res.pts.anc=w('anc');
+ if(on('prox')){const s=(a,b)=>a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase();res.pts.prox=s(p.centre,D.centre)?w('prox'):s(p.region,D.region)?w('prox')/2:0}
+ res.score=Object.values(res.pts).reduce((a,b)=>a+b,0);
+ return res;
+}
+
+/* ---------- rendu ---------- */
+let open=null;
+function renderRank(){
+ const q=$('#q').value.trim().toLowerCase(),showEx=$('#showEx').checked;
+ const all=S.patients.map(evaluate);
+ const ok=all.filter(r=>!r.why).sort((a,b)=>b.score-a.score||yrs(b.p.dialyse)-yrs(a.p.dialyse));
+ const ex=all.filter(r=>r.why);
+ const maxS=Math.max(1,...ok.map(r=>r.score));
+ const match=r=>!q||(r.p.id+' '+(r.p.nom||'')).toLowerCase().includes(q);
+ const row=(r,i)=>{
+  const mm=r.mm.map(n=>`<b class="m${n}">${n}</b>`).join('');
+  const bar=COMP.filter(c=>r.pts[c.k]>0).map(c=>`<span style="width:${(r.pts[c.k]/maxS*100).toFixed(1)}%;background:${c.c}" title="${esc(c.n)} : ${Math.round(r.pts[c.k])}"></span>`).join('');
+  const tags=(r.p.urgence?'<span class="tag r">urgence</span>':'')+(r.p.ancien?'<span class="tag">ancien donneur</span>':'')+(r.age<18?'<span class="tag">pédiatrique</span>':'');
+  let h=`<tr class="row ${r.why?'ex':i<3?'top':''}" data-id="${esc(r.p.id)}"><td class="rk">${r.why?'–':i+1}</td><td><div class="pid">${esc(r.p.id)}${tags}</div><div class="pnm">${esc(r.p.nom)}</div></td><td>${esc(r.p.abo)}</td><td>${r.age}</td><td><span class="mm">${mm}</span></td><td>${+r.p.pra||0} %</td><td>${yrs(r.p.dialyse).toFixed(1)} a</td>`;
+  h+=r.why?`<td colspan="2" class="why">${esc(r.why)}</td></tr>`:`<td style="width:30%"><div class="bar">${bar}</div></td><td class="sc">${Math.round(r.score)}</td></tr>`;
+  if(open===r.p.id){h+=`<tr class="det"><td colspan="9"><div class="brk">${COMP.map(c=>`<div><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><b>${S.cfg.on[c.k]?Math.round(r.pts[c.k]||0):'—'}</b></div>`).join('')}</div><div class="mute" style="font-size:13px;margin-top:8px">HLA receveur : A ${esc(r.p.a)} · B ${esc(r.p.b)} · DR ${esc(r.p.dr)} · interdits : ${esc(r.p.interdits)||'aucun'} · inscrit depuis ${yrs(r.p.inscription).toFixed(1)} an(s) · ${esc(r.p.centre)}${r.p.notes?' · '+esc(r.p.notes):''}</div></td></tr>`}
+  return h};
+ let body=ok.map((r,i)=>match(r)?row(r,i):'').join('');
+ if(showEx)body+=ex.filter(match).map(r=>row(r)).join('');
+ if(!S.patients.length)body=`<tr><td colspan="9" class="empty">Aucun patient. Ajoutez-en ou importez votre liste dans l'onglet Patients.</td></tr>`;
+ else if(!ok.length&&!showEx)body=`<tr><td colspan="9" class="empty">Aucun receveur éligible pour ce donneur. Cochez « Voir les exclus » pour comprendre pourquoi.</td></tr>`;
+ $('#rankT tbody').innerHTML=body;
+ $('#cnt').textContent=`${ok.length} éligible${ok.length>1?'s':''} · ${ex.length} exclu${ex.length>1?'s':''}`;
+ $('#rankTitle').textContent=`Classement pour un donneur ${S.donor.abo}${S.donor.age!==''?', '+S.donor.age+' ans':''}`;
+ $('#sampleNote').textContent=S.patients.some(p=>p.demo)?'Patients fictifs, pour essayer l\'outil. Remplacez-les par votre liste dans l\'onglet Patients.':'';
+}
+$('#rankT').addEventListener('click',e=>{const tr=e.target.closest('tr.row');if(!tr)return;open=open===tr.dataset.id?null:tr.dataset.id;renderRank()});
+
+function renderCrit(){
+ $$('#aboSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.cfg.abo));
+ $('#filters').innerHTML=FILT.map(f=>`<div class="crit${S.cfg.f[f.k]?'':' off'}"><input type="checkbox" class="sw" data-f="${f.k}" ${S.cfg.f[f.k]?'checked':''} aria-label="${esc(f.n)}"><span class="nm">${esc(f.n)}</span><span class="val">filtre</span><span class="ds">${esc(f.ds)}</span></div>`).join('');
+ $('#points').innerHTML=COMP.map(c=>`<div class="crit${S.cfg.on[c.k]?'':' off'}" id="c-${c.k}"><input type="checkbox" class="sw" data-c="${c.k}" ${S.cfg.on[c.k]?'checked':''} aria-label="${esc(c.n)}"><span class="nm"><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="val">${S.cfg.w[c.k]} pts</span><span class="ds">${esc(c.ds)}</span><input type="range" min="0" max="1000" step="10" value="${S.cfg.w[c.k]}" data-w="${c.k}" aria-label="Poids ${esc(c.n)}"></div>`).join('');
+ $('#presets').innerHTML=Object.keys(PRESETS).map(n=>`<button data-p="${esc(n)}">${esc(n)}</button>`).join('');
+ $('#legend').innerHTML=COMP.filter(c=>S.cfg.on[c.k]).map(c=>`<span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span>`).join('');
+}
+const side=$('.side');
+side.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.f){S.cfg.f[t.dataset.f]=t.checked;t.closest('.crit').classList.toggle('off',!t.checked)}
+ else if(t.dataset.c){S.cfg.on[t.dataset.c]=t.checked;t.closest('.crit').classList.toggle('off',!t.checked);renderCrit()}
+ else return; renderRank();save()});
+side.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.w){S.cfg.w[t.dataset.w]=+t.value;t.closest('.crit').querySelector('.val').textContent=t.value+' pts';renderRank();save();return}
+ const m={dAge:'age',dAbo:'abo',dA1:'a1',dA2:'a2',dB1:'b1',dB2:'b2',dDR1:'dr1',dDR2:'dr2',dCentre:'centre',dRegion:'region'}[t.id];
+ if(m){S.donor[m]=t.value;renderRank();save()}});
+side.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.m){S.cfg.abo=b.dataset.m;renderCrit();renderRank();save()}
+ if(b.dataset.p){S.cfg.w={...PRESETS[b.dataset.p]};renderCrit();renderRank();save();toast('Pondération « '+b.dataset.p+' » appliquée')}});
+$('#q').addEventListener('input',renderRank);$('#showEx').addEventListener('change',renderRank);
+
+/* ---------- patients ---------- */
+const fmt=d=>d?d.split('-').reverse().join('/'):'';
+function renderPts(){
+ const q=$('#q2').value.trim().toLowerCase();
+ const ps=S.patients.filter(p=>!q||JSON.stringify(p).toLowerCase().includes(q));
+ $('#ptsT tbody').innerHTML=ps.length?ps.map(p=>`<tr><td><b>${esc(p.id)}</b></td><td>${esc(p.nom)}</td><td>${ageOf(p)}</td><td>${esc(p.abo)}</td><td>${esc(p.a)}</td><td>${esc(p.b)}</td><td>${esc(p.dr)}</td><td>${+p.pra||0}</td><td>${esc(p.interdits)}</td><td>${fmt(p.dialyse)}</td><td>${fmt(p.inscription)}</td><td>${esc(p.centre)}</td><td>${p.statut==='inactif'?'<span class="tag r">inactif</span>':'actif'}${p.urgence?'<span class="tag r">urgence</span>':''}</td><td class="act"><button class="ghost" data-e="${esc(p.id)}">Modifier</button></td></tr>`).join(''):`<tr><td colspan="14" class="empty">Aucun patient.</td></tr>`;
+ $('#demoBtn').classList.toggle('hide',!S.patients.some(p=>p.demo));
+ const uniq=k=>[...new Set(S.patients.map(p=>p[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
+ $('#centres').innerHTML=uniq('centre');$('#regions').innerHTML=uniq('region');
+}
+$('#q2').addEventListener('input',renderPts);
+let editing=null;
+function openP(p){editing=p?p.id:null;const f=$('#pForm');f.reset();$('#pDlgT').textContent=p?'Modifier '+p.id:'Nouveau patient';$('#delP').classList.toggle('hide',!p);
+ if(p)for(const el of f.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!p[el.name];else el.value=p[el.name]??''}
+ $('#pDlg').showModal()}
+$('#addP').addEventListener('click',()=>openP(null));
+$('#ptsT').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)openP(S.patients.find(p=>p.id===b.dataset.e))});
+$('#pDlg').addEventListener('close',()=>{if($('#pDlg').returnValue!=='ok')return;const f=$('#pForm'),o={};
+ for(const el of f.elements){if(!el.name)continue;o[el.name]=el.type==='checkbox'?el.checked:el.value.trim()}
+ o.pra=o.pra===''?0:+o.pra;
+ const i=S.patients.findIndex(p=>p.id===(editing??o.id));
+ if(i>=0)S.patients[i]={...S.patients[i],...o,demo:false};else S.patients.push(o);
+ renderPts();renderRank();save();toast('Patient enregistré')});
+$('#delP').addEventListener('click',()=>{const b=$('#delP');if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer la suppression';setTimeout(()=>{b.textContent='Supprimer';delete b.dataset.c},4000);return}
+ S.patients=S.patients.filter(p=>p.id!==editing);$('#pDlg').close('del');renderPts();renderRank();save();toast('Patient supprimé')});
+$('#demoBtn').addEventListener('click',()=>{S.patients=S.patients.filter(p=>!p.demo);renderPts();renderRank();save();toast('Données fictives supprimées')});
+
+const COLS=['id','nom','naissance','sexe','abo','a','b','dr','pra','interdits','dialyse','inscription','centre','region','statut','urgence','ancien','notes'];
+$('#hdrs').textContent=COLS.join(' ; ');
+const normDate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;m=s.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:''};
+const yes=v=>/^(1|oui|o|x|vrai|true|yes)$/i.test(String(v).trim());
+function parse(txt){
+ const lines=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());if(lines.length<2)return[];
+ const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')?';':',';
+ const split=l=>{const out=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===sep&&!q){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim())};
+ const alias={identifiant:'id',ipp:'id',name:'nom',groupe:'abo',hla_a:'a',hla_b:'b',hla_dr:'dr',anticorps:'pra',dsa:'interdits',debut_dialyse:'dialyse',date_inscription:'inscription',date_naissance:'naissance',ancien_donneur:'ancien'};
+ const h=split(lines[0]).map(x=>{x=x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9_]/g,'');return alias[x]||x});
+ return lines.slice(1).map(l=>{const v=split(l),o={};h.forEach((k,i)=>o[k]=v[i]??'');
+  const p={statut:'actif'};COLS.forEach(k=>{if(o[k]!==undefined)p[k]=o[k]});
+  p.abo=String(p.abo||'').toUpperCase().replace(/[^ABO]/g,'')||'O';p.pra=+String(p.pra||0).replace('%','').replace(',','.')||0;
+  ['naissance','dialyse','inscription'].forEach(k=>p[k]=normDate(p[k]));
+  if(!p.naissance&&o.age)p.age=+o.age;
+  p.urgence=yes(p.urgence||'');p.ancien=yes(p.ancien||'');p.statut=/inactif/i.test(p.statut)?'inactif':'actif';
+  return p}).filter(p=>p.id)}
+$('#impBtn').addEventListener('click',()=>{$('#iText').value='';$('#iMsg').textContent='';$('#iDlg').showModal()});
+$('#iFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f){$('#iText').value=await f.text();preview()}});
+const preview=()=>{const n=parse($('#iText').value).length;$('#iMsg').textContent=n?`${n} patient(s) reconnu(s).`:'Aucune ligne reconnue pour l\'instant (vérifiez la ligne d\'en-têtes et la colonne id).'};
+$('#iText').addEventListener('input',preview);
+$('#tplBtn').addEventListener('click',()=>copy(COLS.join(';')+'\n','Modèle copié : collez-le dans Excel'));
+$('#iDlg').addEventListener('close',()=>{if($('#iDlg').returnValue!=='ok')return;const ps=parse($('#iText').value);if(!ps.length){toast('Rien à importer');return}
+ if($('#iRepl').checked)S.patients=ps;else{S.patients=S.patients.filter(p=>!p.demo);ps.forEach(n=>{const i=S.patients.findIndex(p=>p.id===n.id);i>=0?S.patients[i]=n:S.patients.push(n)})}
+ renderPts();renderRank();save();toast(ps.length+' patient(s) importé(s)')});
+const toCsv=()=>COLS.join(';')+'\n'+S.patients.map(p=>COLS.map(k=>{let v=p[k];if(typeof v==='boolean')v=v?'oui':'non';v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n');
+$('#expBtn').addEventListener('click',()=>{$('#eText').value=toCsv();$('#eDlg').showModal()});
+$('#eCopy').addEventListener('click',()=>copy($('#eText').value,'Copié'));
+$('#eDl').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+toCsv()],{type:'text/csv'}));a.download='receveurs.csv';a.click();toast('Si rien ne se télécharge, utilisez Copier.')}catch(e){toast('Téléchargement indisponible ici : utilisez Copier.')}});
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){$('#eText').value=t;if(!$('#eDlg').open)$('#eDlg').showModal();$('#eText').select();toast('Sélectionné : faites Ctrl+C')}}
+
+/* ---------- vues ---------- */
+$('header nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ $$('header nav button').forEach(x=>x.setAttribute('aria-current',x===b));
+ ['rank','pts','info'].forEach(v=>$('#v-'+v).classList.toggle('hide',v!==b.dataset.v));
+ if(b.dataset.v==='pts')renderPts();if(b.dataset.v==='rank')renderRank()});
+$('#infoT').innerHTML=COMP.map(c=>`<tr><td><i class="dot" style="background:${c.c}"></i>${esc(c.n)}<div class="mute">défaut ${c.max} pts</div></td><td>${esc(c.f)}</td><td>${esc(c.src)}</td></tr>`).join('');
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('hide'),2600)}
+
+function boot(){
+ const D=S.donor;const set={dAge:'age',dAbo:'abo',dA1:'a1',dA2:'a2',dB1:'b1',dB2:'b2',dDR1:'dr1',dDR2:'dr2',dCentre:'centre',dRegion:'region'};
+ for(const id in set)$('#'+id).value=D[set[id]]??'';
+ renderCrit();renderPts();renderRank();bump();
+}
+}
+</script>
+</body>
+</html>
