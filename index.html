@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rein · Classement des receveurs</title>
+<meta name="claude:search" content="Outil en français d'aide à l'attribution d'un greffon rénal de donneur en état de mort encéphalique. On saisit le donneur (âge, groupe ABO, typage HLA) et le tableau classe les receveurs de la liste d'attente selon le score de l'arrêté marocain 2250-09, en mode isogroupe ou compatibilité ABO. Accès protégé par mot de passe, données chiffrées dans le navigateur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f5,#07130f);--card:light-dark(#fff,#0f1f1a);--ink:light-dark(#10201b,#e8f1ed);--mute:light-dark(#5b6d67,#93a9a1);--line:light-dark(#dbe4e0,#21342d);--g:#00463c;--lime:#e6f5c8;--acc:light-dark(#00795f,#4fd1a5);--warn:light-dark(#b3261e,#ff8a80);--cit:light-dark(#fff1d6,#3d2c0c);--citI:light-dark(#8a5300,#ffc56b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px}
+button.pri{background:var(--g);color:#fff;border-color:var(--g)}
+button.ghost{background:none;border-color:transparent;color:var(--acc)}
+.scroll{overflow-x:auto}.mute{color:var(--mute)}.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#lock{min-height:100vh;display:grid;place-items:center;background:var(--g);color:#fff;padding:20px}
+#lock .box{width:min(420px,100%)}
+#lock h1{font-size:40px;margin-bottom:8px}
+#lock p{color:var(--lime);margin:0 0 22px}
+#lock input{background:#fff;color:#10201b;border:0;margin-bottom:10px}
+#lock button.pri{background:var(--lime);color:var(--g);border:0;width:100%;font-weight:600}
+#lock .err{color:#ffb4a8;min-height:22px;font-size:14px}
+#lock .small{font-size:13px;color:#b9d8cc;margin-top:18px}
+#lock .small button{color:#fff;text-decoration:underline;padding:0;min-height:0}
+</style>
+<section id="lock">
+  <div class="box">
+    <h1>Attribution rénale</h1>
+    <p id="lockMsg">Accès réservé à l'équipe de greffe.</p>
+    <form id="lockForm">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe">
+      <div class="err" id="lockErr"></div>
+      <button class="pri" id="lockBtn" type="submit">Ouvrir</button>
+    </form>
+    <div class="small">Rien n'est enregistré : la liste importée reste en mémoire pendant la session et tout est effacé au bout de 10 minutes ou à la fermeture de la page.</div>
+  </div>
+</section>
+
+<div id="app" class="hide">
+<style>
+header{background:var(--g);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font-size:20px;margin-right:auto}
+header nav{display:flex;gap:4px;flex-wrap:wrap}
+header nav button{background:none;border:0;color:#cfe5dc;font-weight:500}
+header nav button[aria-current=true]{background:var(--lime);color:var(--g)}
+header .lockb{background:none;color:#fff;border-color:#2f6b5f}
+.disc{background:var(--lime);color:#173b31;font-size:13px;padding:6px 20px}
+main{max-width:1440px;margin:0 auto;padding:18px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;padding:6px 10px;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:light-dark(#e3efe9,#183a30);margin-left:4px;font-weight:500;vertical-align:1px}
+.tag.cit{background:var(--cit);color:var(--citI)}.tag.r{background:light-dark(#ffd0c8,#5a1f17);color:var(--warn)}
+</style>
+<header>
+  <h1>Attribution rénale · donneur EME</h1>
+  <nav aria-label="Sections">
+    <button data-v="rank" aria-current="true">Classement</button>
+    <button data-v="pts">Patients</button>
+    <button data-v="info">Règles</button>
+  </nav>
+  <span id="timer" style="font-size:13px;color:#cfe5dc;font-variant-numeric:tabular-nums"></span>
+  <button class="lockb" id="lockNow">Verrouiller</button>
+</header>
+<div class="disc">Aide à la décision selon l'arrêté n° 2250-09 : le classement ne remplace ni le crossmatch au laboratoire, ni la décision de l'équipe de greffe.</div>
+<main>
+
+<style>
+#v-rank{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:960px){#v-rank{grid-template-columns:minmax(0,1fr)}}
+.side{display:grid;gap:14px}
+@media(min-width:961px){.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.side h2{font-size:17px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.grid3{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.bar{font-size:13px;line-height:1.5}
+.bar div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.bar div:first-child{border-top:0}
+.bar b{font-variant-numeric:tabular-nums;text-align:right}
+</style>
+<section id="v-rank">
+  <div class="side">
+    <div class="card">
+      <h2>Donneur</h2>
+      <div class="grid2">
+        <label class="f">Identifiant<input id="dId" placeholder="facultatif"></label>
+        <label class="f">Date d'attribution<input id="dDate" type="date"></label>
+        <label class="f">Âge (ans)<input id="dAge" type="number" min="0" max="100" inputmode="numeric"></label>
+        <label class="f">Groupe ABO<select id="dAbo"><option>O</option><option>A</option><option>B</option><option>AB</option></select></label>
+      </div>
+      <div class="grid3" style="margin-top:10px">
+        <span class="mute">HLA A</span><input id="dA1" aria-label="HLA-A 1" inputmode="numeric"><input id="dA2" aria-label="HLA-A 2" inputmode="numeric">
+        <span class="mute">HLA B</span><input id="dB1" aria-label="HLA-B 1" inputmode="numeric"><input id="dB2" aria-label="HLA-B 2" inputmode="numeric">
+        <span class="mute">HLA DR</span><input id="dDR1" aria-label="HLA-DR 1" inputmode="numeric"><input id="dDR2" aria-label="HLA-DR 2" inputmode="numeric">
+      </div>
+      <p class="mute" style="font-size:12px;margin:6px 0 0">Antigène homozygote : le saisir deux fois.</p>
+      <div style="margin-top:12px"><span class="mute" style="font-size:13px">Mode d'attribution</span>
+        <div class="seg" id="modeSeg" style="margin-top:4px"><button data-mode="iso">Isogroupe</button><button data-mode="compat">Compatibilité ABO</button></div>
+        <p class="mute" style="font-size:12px;margin:6px 0 0" id="modeTxt"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Barème (arrêté 2250-09)</h2>
+      <div class="bar" id="bareme"></div>
+      <p class="mute" style="font-size:12px;margin:10px 0 0">Non éligibles : groupe ABO incompatible (ou différent en isogroupe), crossmatch positif ou antigène interdit présent chez le donneur. Les patients en CIT restent classés et sont signalés en orange.</p>
+    </div>
+  </div>
+
+<style>
+.rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.rhead h2{font-size:26px;margin-right:auto}
+.rhead .cnt{font-size:14px;color:var(--mute)}
+.rhead input[type=search]{width:200px}
+.abof{width:auto}.abof button{min-width:44px;padding:6px 10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--mute);font-weight:500;text-align:left;padding:8px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 7px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.row{cursor:pointer}
+tr.row:hover td{background:light-dark(#f0f6f3,#132822)}
+tr.cit td{background:var(--cit)}
+tr.cit:hover td{background:light-dark(#ffe8bd,#4a3610)}
+.rk{font-family:"Inter Tight";font-weight:700;font-size:19px;width:44px}
+tr.top .rk{color:var(--acc)}
+.sc{font-weight:700;font-family:"Inter Tight";font-size:16px;white-space:nowrap}
+.pid{font-weight:600}.pno{font-size:12px;color:var(--mute)}
+.mm{display:inline-flex;gap:3px}
+.mm b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;font-size:12px;font-weight:600;background:light-dark(#eef2f0,#1a2a25);color:var(--mute)}
+.mm b.c1{background:light-dark(#cdeee0,#16513f);color:light-dark(#00553f,#c9f3e2)}.mm b.c2{background:light-dark(#7fd6b1,#1f7a5c);color:light-dark(#00382a,#fff)}
+tr.ex td{color:var(--mute)}
+.why{color:var(--warn);font-size:13px}
+#rankT td:nth-child(7),#rankT td:nth-child(9){white-space:nowrap}
+.dec{min-height:32px;padding:4px 8px;font-size:13px;width:180px}
+tr.det td{background:light-dark(#f7faf9,#0b1a15);padding:12px 16px;cursor:default}
+.brk{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 18px;font-size:13px}
+.brk div{display:flex;justify-content:space-between;gap:8px}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+.sample{font-size:12px;color:var(--mute);margin-top:8px}
+</style>
+  <div class="card">
+    <div class="rhead">
+      <h2 id="rankTitle">Classement</h2>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="rhead">
+      <div class="seg abof" id="fRank" role="group" aria-label="Filtrer par groupe sanguin"><button data-g="">Tous</button><button data-g="O">O</button><button data-g="A">A</button><button data-g="B">B</button><button data-g="AB">AB</button></div>
+      <input id="q" type="search" placeholder="Nom ou N°" aria-label="Rechercher un patient">
+      <label class="mute" style="display:flex;gap:6px;align-items:center;font-size:13px"><input id="showEx" type="checkbox" style="width:auto;min-height:0"> Voir les non éligibles</label>
+    </div>
+    <div class="scroll"><table id="rankT"><thead><tr><th>Rang</th><th>Score</th><th>Patient</th><th>Âge</th><th>ABO</th><th title="Compatibilités HLA A · B · DR (0 à 2 chacune)">Compat. A·B·DR</th><th>Attente</th><th>Ac anti-HLA</th><th>Lieu d'inscription</th><th>Décision</th></tr></thead><tbody></tbody></table></div>
+    <div class="sample" id="sampleNote"></div>
+  </div>
+</section>
+
+<style>
+#v-pts .bar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+#v-pts .bar2 h2{font-size:26px;margin-right:auto}
+#ptsT td,#ptsT th{white-space:nowrap}
+#ptsT td.act{text-align:right}
+dialog{border:0;border-radius:16px;padding:0;width:min(760px,96vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h3{font-size:22px}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.chk input{width:auto;min-height:0}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--card);color:var(--ink)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--g);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;z-index:9;max-width:90vw}
+</style>
+<section id="v-pts" class="hide">
+  <div class="card">
+    <div class="bar2">
+      <h2>Liste d'attente</h2>
+      <button class="pri" id="addP">Ajouter un patient</button>
+      <button id="impBtn">Importer la liste</button>
+      <button id="expBtn">Exporter</button>
+      <button id="demoBtn" class="ghost">Vider les données fictives</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center">
+      <input id="q2" type="search" placeholder="Rechercher" aria-label="Rechercher" style="max-width:280px">
+      <div class="seg abof" id="fPts" role="group" aria-label="Filtrer par groupe sanguin"><button data-g="">Tous</button><button data-g="O">O</button><button data-g="A">A</button><button data-g="B">B</button><button data-g="AB">AB</button></div>
+      <span class="mute" id="ptsCnt" style="font-size:13px"></span>
+    </div>
+    <div class="scroll"><table id="ptsT"><thead><tr><th>N°</th><th>Nom Prénom</th><th>Naissance</th><th>ABO</th><th>HLA A</th><th>HLA B</th><th>HLA DR</th><th>Ac</th><th>Inscription</th><th>Lieu</th><th>Statut</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<dialog id="pDlg"><form method="dialog" id="pForm">
+  <h3 id="pDlgT">Patient</h3>
+  <div class="fg">
+    <label class="f">N° d'ordre*<input name="id" required></label>
+    <label class="f" style="grid-column:span 2">Nom Prénom<input name="nom"></label>
+    <label class="f">Date de naissance*<input name="naissance" type="date" required></label>
+    <label class="f">Groupe ABO*<select name="abo" required><option>O</option><option>A</option><option>B</option><option>AB</option></select></label>
+    <label class="f">Rhésus<select name="rh"><option value="+">+</option><option value="-">−</option></select></label>
+    <label class="f">HLA A<input name="a" placeholder="ex. 2 24"></label>
+    <label class="f">HLA B<input name="b" placeholder="ex. 35 51"></label>
+    <label class="f">HLA DR<input name="dr" placeholder="ex. 3 13"></label>
+    <label class="f">Ac anti-HLA<select name="ac"><option value="N">N (négatif)</option><option value="P">P (positif)</option><option value="ND">ND (non déterminé)</option><option value="?">?</option></select></label>
+    <label class="f" style="grid-column:span 2">Antigènes interdits<input name="interdits" placeholder="ex. A1, B8, DR17"></label>
+    <label class="f">Date d'inscription*<input name="inscription" type="date" required></label>
+    <label class="f" style="grid-column:span 2">Lieu d'inscription<input name="centre" list="centres"></label>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px 20px">
+    <label class="chk"><input type="checkbox" name="cit"> CIT (contre-indication temporaire)</label>
+    <label class="chk"><input type="checkbox" name="xm"> Crossmatch positif avec le donneur actuel</label>
+  </div>
+  <label class="f">Décision / notes<input name="decision"></label>
+  <div class="acts"><button type="button" class="ghost" id="delP" style="color:var(--warn);margin-right:auto">Supprimer</button><button value="cancel" formnovalidate>Annuler</button><button class="pri" value="ok">Enregistrer</button></div>
+</form></dialog>
+<datalist id="centres"></datalist>
+
+<dialog id="iDlg"><form method="dialog" id="iForm">
+  <h3>Importer la liste d'attente</h3>
+  <p class="mute" style="margin:0;font-size:14px">Choisissez le fichier .csv préparé, ou collez des lignes copiées depuis Excel. La première ligne doit contenir les en-têtes :</p>
+  <code id="hdrs" style="font-size:12px;overflow-wrap:anywhere"></code>
+  <input type="file" id="iFile" accept=".csv,.txt,.tsv">
+  <textarea id="iText" placeholder="Collez ici…"></textarea>
+  <label class="chk"><input type="checkbox" id="iRepl" checked> Remplacer toute la liste (sinon : ajoute ou met à jour par N° d'ordre)</label>
+  <div class="mute" id="iMsg" style="font-size:13px"></div>
+  <div class="acts"><button type="button" id="tplBtn" class="ghost" style="margin-right:auto">Copier un modèle vide</button><button value="cancel" formnovalidate>Annuler</button><button class="pri" value="ok">Importer</button></div>
+</form></dialog>
+
+<dialog id="eDlg"><form method="dialog">
+  <h3>Exporter</h3>
+  <p class="mute" style="margin:0;font-size:14px">Copiez ce texte et collez-le dans Excel ou un fichier .csv. Il sert aussi de sauvegarde.</p>
+  <textarea id="eText" readonly></textarea>
+  <div class="acts"><button type="button" id="eCopy">Copier</button><button class="pri" value="ok">Fermer</button></div>
+</form></dialog>
+
+<style>
+#v-info{max-width:860px}
+#v-info h2{font-size:30px;margin-bottom:10px}
+#v-info h3{font-size:19px;margin:24px 0 8px}
+#v-info p,#v-info li{max-width:72ch}
+</style>
+<section id="v-info" class="hide">
+  <h2>Règles appliquées</h2>
+  <p>Arrêté de la ministre de la santé n° 2250-09 du 18 août 2009 fixant les règles de bonne pratique de prélèvement et de transplantation (B.O. n° 5948 du 20 juin 2011), procédure d'attribution du rein.</p>
+  <h3>Score</h3>
+  <ul>
+    <li>0,274 point par jour d'attente (date d'attribution − date d'inscription)</li>
+    <li>+ 25 points par compatibilité HLA A ou B</li>
+    <li>+ 50 points par compatibilité HLA DR</li>
+    <li>− 1 point par année d'écart d'âge entre donneur et receveur (âges en années révolues)</li>
+    <li>+ bonus de groupe en mode compatibilité ABO seulement : A et B 25 points, AB 12,5 points, O 0 point</li>
+  </ul>
+  <p class="mute" style="font-size:13px">Une compatibilité = un antigène du donneur présent chez le receveur (0 à 2 par locus). Les receveurs à score égal partagent le même rang.</p>
+  <h3>Éligibilité</h3>
+  <ul>
+    <li><b>Isogroupe</b> : seuls les receveurs du même groupe ABO que le donneur sont classés, sans bonus. <b>Compatibilité ABO</b> : tous les receveurs compatibles (O → O, A, B, AB ; A → A, AB ; B → B, AB ; AB → AB) sont classés, avec le bonus de groupe.</li>
+    <li><b>Crossmatch positif</b> (coché sur la fiche du patient) ou antigène interdit présent chez le donneur : non éligible.</li>
+    <li><b>CIT</b> (contre-indication temporaire) : le patient reste classé et est signalé en orange.</li>
+    <li><b>Incomplet</b> : date de naissance, groupe ou date d'inscription manquant.</li>
+    <li>Si le premier receveur est immunisé (risque de crossmatch positif), l'arrêté prévoit d'appeler aussi un second receveur non immunisé. L'appel fait l'objet d'un procès-verbal.</li>
+  </ul>
+  <h3>Protection des données</h3>
+  <p>Les données de santé sont des données sensibles (loi 09-08, CNDP). Ici, la liste importée reste uniquement en mémoire dans le navigateur : rien n'est envoyé ni enregistré, et tout est effacé au bout de 10 minutes. Utilisez de préférence le fichier anonymisé (N° d'ordre, sans nom ni CIN).</p>
+</section>
+</main>
+</div>
+<div class="toast hide" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='rlr.v1';
+const pad=n=>String(n).padStart(2,'0');
+const isoToday=()=>{const t=new Date();return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`};
+const pd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const ageAt=(b,ref)=>{const d=pd(b);if(!d||!ref)return null;let a=ref.getFullYear()-d.getFullYear();if(ref.getMonth()<d.getMonth()||(ref.getMonth()===d.getMonth()&&ref.getDate()<d.getDate()))a--;return a};
+const daysBetween=(a,b)=>Math.round((b-a)/86400000);
+const ag=s=>String(s||'').toUpperCase().replace(/HLA-?/g,'').split(/[\s,;\/]+/).map(x=>x.replace(/^(DRB1|DR|A|B)\*?/,'').replace(/:.*/,'')).filter(x=>/^\d+$/.test(x)).map(x=>String(+x));
+const ABO={O:['O','A','B','AB'],A:['A','AB'],B:['B','AB'],AB:['AB']};
+const BONUS={O:0,A:25,B:25,AB:12.5};
+const num=(v,d=3)=>v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function demo(){
+ const r=[['90001','EXEMPLE Amina','1972-03-14','O','2 24','35 51','3 13','N','2016-01-07','CHUIS Rabat'],
+ ['90002','EXEMPLE Karim','1980-06-02','O','1 3','8 44','4 11','P','2015-06-18','CHUIR Casablanca'],
+ ['90003','EXEMPLE Salma','1990-11-20','A','2 30','18 51','3 4','N','2017-03-07','CHUHII Fès'],
+ ['90004','EXEMPLE Youssef','1965-01-01','O','24 68','14 18','3 4','N','2019-10-07','CHUMVI Marrakech'],
+ ['90005','EXEMPLE Nadia','1985-09-09','B','11 30','7 35','1 7','P','2016-05-11','HMIMV Rabat'],
+ ['90006','EXEMPLE Omar','1998-04-30','O','2 33','14 39','1 7','N','2020-01-13','CHUIS Rabat'],
+ ['90007','EXEMPLE Fatima','1959-12-25','AB','2 3','15 47','4 15','N','2018-11-08','CHUIR Casablanca'],
+ ['90008','EXEMPLE Hamza','1977-07-17','O','3 29','53 7','9 11','P','2015-04-07','CHUIS Rabat']];
+ const ps=r.map(x=>({id:x[0],nom:x[1],naissance:x[2],abo:x[3],rh:'+',a:x[4],b:x[5],dr:x[6],ac:x[7],inscription:x[8],centre:x[9],interdits:'',cit:false,xm:false,decision:'',demo:true}));
+ ps[1].cit=true;ps[4].interdits='B8';
+ return ps;
+}
+const defCfg=()=>({mode:'iso'});
+let S={patients:demo(),cfg:defCfg(),donor:{id:'',date:isoToday(),age:67,abo:'O',a1:'24',a2:'68',b1:'14',b2:'18',dr1:'3',dr2:'4'}};
+
+/* ---------- accès (mot de passe fixe, aucune donnée conservée) ---------- */
+const SALT_B64='53nurMdfDS3BfkMImEa1wA==',HASH_B64='Gf6E/8/7sFAHHJ3rhdFoKT1KXdzIkFRjwK1FrgjNpc4=',SESSION_MIN=10;
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+try{localStorage.removeItem(KEY);sessionStorage.clear()}catch(e){}
+function save(){}
+async function check(pw){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub64(SALT_B64),iterations:300000,hash:'SHA-256'},k,256));
+ const ref=ub64(HASH_B64);let d=0;for(let i=0;i<ref.length;i++)d|=bits[i]^ref[i];return d===0}
+let endAt=0,tick;
+$('#lockForm').addEventListener('submit',async e=>{
+ e.preventDefault();const pw=$('#pw').value,err=$('#lockErr');err.textContent='';
+ if(!window.crypto?.subtle){err.textContent='Ce navigateur ne permet pas la vérification.';return}
+ $('#lockBtn').disabled=true;
+ const ok=await check(pw).catch(()=>false);$('#lockBtn').disabled=false;
+ if(!ok){err.textContent='Mot de passe incorrect.';$('#pw').value='';return}
+ $('#pw').value='';$('#lock').classList.add('hide');$('#app').classList.remove('hide');
+ endAt=Date.now()+SESSION_MIN*60000;tick=setInterval(timer,1000);timer();boot();
+});
+function timer(){const left=Math.max(0,endAt-Date.now()),m=Math.floor(left/60000),s=Math.floor(left/1000)%60;
+ $('#timer').textContent=`Effacement dans ${m}:${String(s).padStart(2,'0')}`;
+ if(left<=60000&&!timer.w){timer.w=1;toast('Il reste 1 minute : notez la décision avant l\'effacement.')}
+ if(left<=0)lock()}
+function lock(){clearInterval(tick);S=null;location.replace(location.href.split('#')[0])}
+$('#lockNow').addEventListener('click',lock);
+/* ---------- calcul ---------- */
+const matches=(d,r)=>{const rs=new Set(r);return [...new Set(d)].filter(x=>rs.has(x)).length};
+function evaluate(p,ctx){
+ const D=S.donor,res={p,why:'',pts:{}};
+ const ref=ctx.ref;res.age=ageAt(p.naissance,ref);
+ const ins=pd(p.inscription);res.days=ins&&ref?Math.max(0,daysBetween(ins,ref)):null;
+ if(res.age===null||!p.abo||res.days===null)res.why='Incomplet : '+[res.age===null?'date de naissance':'',!p.abo?'groupe':'',res.days===null?'date d\'inscription':''].filter(Boolean).join(', ');
+ else if(S.cfg.mode==='iso'?p.abo!==D.abo:!(ABO[D.abo]||[]).includes(p.abo))res.why=S.cfg.mode==='iso'?`Groupe ${p.abo} ≠ ${D.abo} (isogroupe)`:`ABO ${p.abo} incompatible`;
+ else if(p.xm)res.why='Crossmatch positif';
+ else if(p.interdits){const hit=String(p.interdits).toUpperCase().replace(/HLA-?|\*/g,'').split(/[\s,;\/]+/).map(x=>{const m=x.match(/^(DRB1|DR|A|B)0*(\d+)/);return m?(m[1]==='DRB1'?'DR':m[1])+m[2]:''}).filter(x=>ctx.dset.has(x));if(hit.length)res.why='Antigène interdit : '+hit.join(', ')}
+ res.m=[matches(ctx.dA,ag(p.a)),matches(ctx.dB,ag(p.b)),matches(ctx.dDR,ag(p.dr))];
+ res.pts.att=res.days===null?0:0.274*res.days;
+ res.pts.ab=25*(res.m[0]+res.m[1]);
+ res.pts.dr=50*res.m[2];
+ res.pts.age=(D.age===''||res.age===null)?0:-Math.abs(+D.age-res.age);
+ res.pts.grp=S.cfg.mode==='compat'?(BONUS[p.abo]||0):0;
+ res.score=Object.values(res.pts).reduce((a,b)=>a+b,0);
+ return res;
+}
+function ctxNow(){const D=S.donor;const dA=ag(D.a1+' '+D.a2),dB=ag(D.b1+' '+D.b2),dDR=ag(D.dr1+' '+D.dr2);
+ return{ref:pd(D.date)||pd(isoToday()),dA,dB,dDR,dset:new Set([...dA.map(x=>'A'+x),...dB.map(x=>'B'+x),...dDR.map(x=>'DR'+x)])}}
+
+/* ---------- classement ---------- */
+let open=null,gRank='',gPts='';
+function renderBareme(){
+ const iso=S.cfg.mode==='iso';
+ const rows=[['Jour d\'attente','0,274 pt'],['Compatibilité HLA A ou B','25 pts'],['Compatibilité HLA DR','50 pts'],['Année d\'écart d\'âge','− 1 pt'],['Bonus groupe (compatibilité ABO)',iso?'non appliqué':'A/B 25 · AB 12,5 · O 0']];
+ $('#bareme').innerHTML=rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('');
+ $$('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.cfg.mode));
+ $('#modeTxt').textContent=iso?'Seuls les receveurs du même groupe ABO sont classés, sans bonus.':'Tous les receveurs ABO-compatibles sont classés, avec le bonus de groupe.';
+}
+function renderRank(){
+ const ctx=ctxNow(),q=$('#q').value.trim().toLowerCase(),showEx=$('#showEx').checked;
+ const all=S.patients.map(p=>evaluate(p,ctx));
+ const ok=all.filter(r=>!r.why).sort((a,b)=>b.score-a.score||(b.days-a.days));
+ let prev=null,rank=0;ok.forEach((r,i)=>{const s=Math.round(r.score*1000);if(s!==prev){rank=i+1;prev=s}r.rank=rank});
+ const ex=all.filter(r=>r.why);
+ const match=r=>(!gRank||r.p.abo===gRank)&&(!q||(r.p.id+' '+(r.p.nom||'')).toLowerCase().includes(q));
+ const row=r=>{
+  const mm=r.m.map((n,i)=>`<b class="c${n}" title="${['A','B','DR'][i]}">${n}</b>`).join('');
+  const tags=(r.p.cit?'<span class="tag cit">CIT</span>':'')+(r.p.ac==='P'?'<span class="tag r">immunisé</span>':'');
+  let h=`<tr class="row ${r.why?'ex':r.rank<=3?'top':''} ${r.p.cit?'cit':''}" data-id="${esc(r.p.id)}"><td class="rk">${r.why?'–':r.rank}</td><td class="sc">${r.why?'':num(r.score)}</td><td><div class="pid">${r.p.nom?esc(r.p.nom):'N° '+esc(r.p.id)}${tags}</div>${r.p.nom?`<div class="pno">N° ${esc(r.p.id)}</div>`:''}</td><td>${r.age??'?'}</td><td>${esc(r.p.abo)}${esc(r.p.rh==='-'?'−':'')}</td><td><span class="mm">${mm}</span></td><td>${r.days??'?'} j</td><td>${esc(r.p.ac||'')}</td><td>${esc(r.p.centre)}</td>`;
+  h+=r.why?`<td class="why">${esc(r.why)}</td></tr>`:`<td><input class="dec" data-dec="${esc(r.p.id)}" value="${esc(r.p.decision)}" placeholder="—" aria-label="Décision pour ${esc(r.p.nom)}"></td></tr>`;
+  if(open===r.p.id){const P=r.pts;h+=`<tr class="det"><td colspan="10"><div class="brk"><div><span>Attente (${r.days??'?'} j × 0,274)</span><b>${num(P.att)}</b></div><div><span>HLA A + B (${r.m[0]+r.m[1]} × 25)</span><b>${num(P.ab,0)}</b></div><div><span>HLA DR (${r.m[2]} × 50)</span><b>${num(P.dr,0)}</b></div><div><span>Écart d'âge (${Math.abs(P.age)} ans)</span><b>${num(P.age,0)}</b></div><div><span>Bonus groupe</span><b>${num(P.grp,1)}</b></div><div><span>Score</span><b>${num(r.score)}</b></div></div><div class="mute" style="font-size:13px;margin-top:8px">HLA receveur : A ${esc(r.p.a)||'—'} · B ${esc(r.p.b)||'—'} · DR ${esc(r.p.dr)||'—'} · né(e) le ${fmt(r.p.naissance)} · inscrit(e) le ${fmt(r.p.inscription)}${r.p.interdits?' · interdits : '+esc(r.p.interdits):''} · <button class="ghost" data-e="${esc(r.p.id)}" style="min-height:0;padding:0">Modifier la fiche</button></div></td></tr>`}
+  return h};
+ let body=ok.filter(match).map(row).join('');
+ if(showEx)body+=ex.filter(match).map(row).join('');
+ if(!S.patients.length)body=`<tr><td colspan="10" class="empty">Aucun patient. Importez la liste d'attente dans l'onglet Patients.</td></tr>`;
+ else if(!body)body=`<tr><td colspan="10" class="empty">Aucun receveur éligible ne correspond. Cochez « Voir les non éligibles » pour comprendre pourquoi.</td></tr>`;
+ $('#rankT tbody').innerHTML=body;
+ $$('#fRank button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===gRank));
+ $('#cnt').textContent=`${ok.length} éligible${ok.length>1?'s':''} · ${ex.length} non éligible${ex.length>1?'s':''}`;
+ const D=S.donor;$('#rankTitle').textContent=`Donneur ${D.id?D.id+' · ':''}${D.abo}${D.age!==''?', '+D.age+' ans':''} · ${S.cfg.mode==='iso'?'isogroupe':'compatibilité ABO'}`;
+ $('#sampleNote').textContent=S.patients.some(p=>p.demo)?'Patients fictifs « EXEMPLE », pour essayer l\'outil. Importez la vraie liste dans l\'onglet Patients.':'';
+}
+$('#rankT').addEventListener('click',e=>{if(e.target.closest('input'))return;const ed=e.target.closest('[data-e]');if(ed){openP(S.patients.find(p=>p.id===ed.dataset.e));return}const tr=e.target.closest('tr.row');if(!tr)return;open=open===tr.dataset.id?null:tr.dataset.id;renderRank()});
+$('#rankT').addEventListener('input',e=>{const t=e.target;if(t.dataset.dec===undefined)return;const p=S.patients.find(x=>x.id===t.dataset.dec);if(p){p.decision=t.value;save()}});
+$('#fRank').addEventListener('click',e=>{const b=e.target.closest('button');if(b){gRank=b.dataset.g;renderRank()}});
+$('#q').addEventListener('input',renderRank);$('#showEx').addEventListener('change',renderRank);
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cfg.mode=b.dataset.mode;renderBareme();renderRank();save()});
+const DMAP={dId:'id',dDate:'date',dAge:'age',dAbo:'abo',dA1:'a1',dA2:'a2',dB1:'b1',dB2:'b2',dDR1:'dr1',dDR2:'dr2'};
+$('.side').addEventListener('input',e=>{const m=DMAP[e.target.id];if(m){S.donor[m]=e.target.value;renderRank();save()}});
+
+/* ---------- patients ---------- */
+const fmt=d=>d?d.split('-').reverse().join('/'):'—';
+function renderPts(){
+ const q=$('#q2').value.trim().toLowerCase();
+ const ps=S.patients.filter(p=>(!gPts||p.abo===gPts)&&(!q||[p.id,p.nom,p.centre].join(' ').toLowerCase().includes(q)));
+ $$('#fPts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===gPts));
+ $('#ptsCnt').textContent=`${ps.length} patient${ps.length>1?'s':''}`;
+ $('#ptsT tbody').innerHTML=ps.length?ps.map(p=>`<tr><td><b>${esc(p.id)}</b></td><td>${esc(p.nom)}</td><td>${fmt(p.naissance)}</td><td>${esc(p.abo)}${esc(p.rh==='-'?'−':'+')}</td><td>${esc(p.a)}</td><td>${esc(p.b)}</td><td>${esc(p.dr)}</td><td>${esc(p.ac)}</td><td>${fmt(p.inscription)}</td><td>${esc(p.centre)}</td><td>${p.cit?'<span class="tag cit">CIT</span>':''}${p.xm?'<span class="tag r">crossmatch +</span>':''}</td><td class="act"><button class="ghost" data-e="${esc(p.id)}">Modifier</button></td></tr>`).join(''):`<tr><td colspan="12" class="empty">Aucun patient.</td></tr>`;
+ $('#demoBtn').classList.toggle('hide',!S.patients.some(p=>p.demo));
+ $('#centres').innerHTML=[...new Set(S.patients.map(p=>p.centre).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
+}
+$('#q2').addEventListener('input',renderPts);
+$('#fPts').addEventListener('click',e=>{const b=e.target.closest('button');if(b){gPts=b.dataset.g;renderPts()}});
+let editing=null;
+function openP(p){editing=p?p.id:null;const f=$('#pForm');f.reset();$('#pDlgT').textContent=p?'N° '+p.id+' · '+(p.nom||''):'Nouveau patient';$('#delP').classList.toggle('hide',!p);
+ if(p)for(const el of f.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!p[el.name];else el.value=p[el.name]??''}
+ $('#pDlg').showModal()}
+$('#addP').addEventListener('click',()=>openP(null));
+$('#ptsT').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)openP(S.patients.find(p=>p.id===b.dataset.e))});
+$('#pDlg').addEventListener('close',()=>{if($('#pDlg').returnValue!=='ok')return;const f=$('#pForm'),o={};
+ for(const el of f.elements){if(!el.name)continue;o[el.name]=el.type==='checkbox'?el.checked:el.value.trim()}
+ const i=S.patients.findIndex(p=>p.id===(editing??o.id));
+ if(i>=0)S.patients[i]={...S.patients[i],...o,demo:false};else S.patients.push(o);
+ renderPts();renderRank();save();toast('Fiche enregistrée')});
+$('#delP').addEventListener('click',()=>{const b=$('#delP');if(!b.dataset.c){b.dataset.c=1;b.textContent='Confirmer la suppression';setTimeout(()=>{b.textContent='Supprimer';delete b.dataset.c},4000);return}
+ S.patients=S.patients.filter(p=>p.id!==editing);$('#pDlg').close('del');renderPts();renderRank();save();toast('Patient supprimé')});
+$('#demoBtn').addEventListener('click',()=>{S.patients=S.patients.filter(p=>!p.demo);renderPts();renderRank();save();toast('Données fictives supprimées')});
+
+const COLS=['id','nom','naissance','abo','rh','a','b','dr','ac','interdits','inscription','centre','cit','xm','decision'];
+$('#hdrs').textContent=COLS.join(' ; ');
+const normDate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;m=s.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:''};
+const yes=v=>/^(1|oui|o|x|vrai|true|yes|cit|\+|p|positif)$/i.test(String(v).trim());
+function parse(txt){
+ const lines=txt.replace(/^﻿/,'').replace(/\r/g,'').split('\n').filter(l=>l.trim());if(lines.length<2)return[];
+ const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')?';':',';
+ const split=l=>{const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(ch==='"'){if(q&&l[i+1]==='"'){cur+='"';i++}else q=!q}else if(ch===sep&&!q){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim())};
+ const alias={no:'id',n:'id',ordre:'id',nordre:'id',nomprenom:'nom',groupe:'abo',hla_a:'a',hlaa:'a',hla_b:'b',hlab:'b',hla_dr:'dr',hladr:'dr',achla:'ac',anticorps:'ac',date_inscription:'inscription',dateinscription:'inscription',date_naissance:'naissance',datenaissance:'naissance',lieu:'centre',lieudinscription:'centre',crossmatch:'xm',notes:'decision'};
+ const h=split(lines[0]).map(x=>{x=x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9_]/g,'');return alias[x]||x});
+ return lines.slice(1).map(l=>{const v=split(l),o={};h.forEach((k,i)=>o[k]=v[i]??'');
+  const p={};COLS.forEach(k=>p[k]=o[k]??'');
+  let abo=String(p.abo).toUpperCase().replace(/0/g,'O');if(!p.rh&&/[+-]/.test(abo))p.rh=abo.includes('-')?'-':'+';p.abo=abo.replace(/[^ABO]/g,'');p.rh=p.rh==='-'?'-':'+';
+  ['naissance','inscription'].forEach(k=>p[k]=normDate(p[k]));
+  p.ac=String(p.ac||'').toUpperCase()||'?';p.cit=yes(p.cit);p.xm=yes(p.xm);p.id=String(p.id).trim();
+  return p}).filter(p=>p.id)}
+$('#impBtn').addEventListener('click',()=>{$('#iText').value='';$('#iMsg').textContent='';$('#iDlg').showModal()});
+$('#iFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f){$('#iText').value=await f.text();preview()}});
+const preview=()=>{const ps=parse($('#iText').value);$('#iMsg').textContent=ps.length?`${ps.length} patient(s) reconnu(s).`:'Aucune ligne reconnue (vérifiez la ligne d\'en-têtes et la colonne id).'};
+$('#iText').addEventListener('input',preview);
+$('#tplBtn').addEventListener('click',()=>copy(COLS.join(';')+'\n','Modèle copié : collez-le dans Excel'));
+$('#iDlg').addEventListener('close',()=>{if($('#iDlg').returnValue!=='ok')return;const ps=parse($('#iText').value);if(!ps.length){toast('Rien à importer');return}
+ if($('#iRepl').checked)S.patients=ps;else{S.patients=S.patients.filter(p=>!p.demo);ps.forEach(n=>{const i=S.patients.findIndex(p=>p.id===n.id);i>=0?S.patients[i]=n:S.patients.push(n)})}
+ open=null;renderPts();renderRank();save();toast(ps.length+' patient(s) importé(s)')});
+const toCsv=()=>COLS.join(';')+'\n'+S.patients.map(p=>COLS.map(k=>{let v=p[k];if(typeof v==='boolean')v=v?'oui':'non';v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n');
+$('#expBtn').addEventListener('click',()=>{$('#eText').value=toCsv();$('#eDlg').showModal()});
+$('#eCopy').addEventListener('click',()=>copy($('#eText').value,'Copié'));
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){$('#eText').value=t;if(!$('#eDlg').open)$('#eDlg').showModal();$('#eText').select();toast('Texte sélectionné : faites Ctrl+C')}}
+
+/* ---------- vues ---------- */
+$('header nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ $$('header nav button').forEach(x=>x.setAttribute('aria-current',x===b));
+ ['rank','pts','info'].forEach(v=>$('#v-'+v).classList.toggle('hide',v!==b.dataset.v));
+ if(b.dataset.v==='pts')renderPts();if(b.dataset.v==='rank')renderRank()});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('hide'),2800)}
+
+function boot(){
+ for(const id in DMAP)$('#'+id).value=S.donor[DMAP[id]]??'';
+ renderBareme();renderPts();renderRank();
+}
+}
+</script>
+</body>
+</html>
